@@ -6,7 +6,8 @@ const api: AppApi = {
     list: () => ipcRenderer.invoke('profiles:list'),
     save: (profile) => ipcRenderer.invoke('profiles:save', profile),
     remove: (id) => ipcRenderer.invoke('profiles:remove', id),
-    exportSettings: () => ipcRenderer.invoke('profiles:export')
+    exportSettings: () => ipcRenderer.invoke('profiles:export'),
+    importSettings: () => ipcRenderer.invoke('profiles:import')
   },
   ssh: {
     test: (profile) => ipcRenderer.invoke('ssh:test', profile),

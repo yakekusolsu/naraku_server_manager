@@ -86,6 +86,47 @@ export class ProfileStore {
     return { localPath };
   }
 
+  async importSettings(localPath: string): Promise<SafeServerProfile[]> {
+    const content = await fs.readFile(localPath, 'utf8');
+    const payload = JSON.parse(content) as { profiles?: Array<Partial<ServerProfile>> };
+    if (!Array.isArray(payload.profiles)) {
+      throw new Error('Invalid NSM settings file: profiles array was not found.');
+    }
+
+    const current = await this.list();
+    const byId = new Map(current.map((profile) => [profile.id, profile]));
+    for (const imported of payload.profiles) {
+      const id = typeof imported.id === 'string' && imported.id ? imported.id : crypto.randomUUID();
+      const existing = byId.get(id);
+      const authType = imported.authType === 'privateKey' ? 'privateKey' : 'password';
+      const profile = this.withDefaults({
+        id,
+        name: String(imported.name || imported.host || 'Imported server'),
+        host: String(imported.host || ''),
+        port: Number(imported.port || 22),
+        username: String(imported.username || ''),
+        authType,
+        privateKeyPath: typeof imported.privateKeyPath === 'string' ? imported.privateKeyPath : '',
+        rootPath: String(imported.rootPath || DEFAULT_COMMANDS.rootPath),
+        serviceName: String(imported.serviceName || DEFAULT_COMMANDS.serviceName),
+        startCommand: String(imported.startCommand || ''),
+        stopCommand: String(imported.stopCommand || ''),
+        restartCommand: String(imported.restartCommand || ''),
+        killCommand: String(imported.killCommand || ''),
+        logPath: String(imported.logPath || ''),
+        tpsCommand: typeof imported.tpsCommand === 'string' ? imported.tpsCommand : '',
+        password: existing?.password,
+        passphrase: existing?.passphrase,
+        sudoPassword: existing?.sudoPassword
+      });
+      byId.set(id, profile);
+    }
+
+    const next = Array.from(byId.values());
+    await this.write(next);
+    return next.map((profile) => this.toSafe(profile));
+  }
+
   async get(id: string): Promise<ServerProfile> {
     const profile = (await this.list()).find((item) => item.id === id);
     if (!profile) {

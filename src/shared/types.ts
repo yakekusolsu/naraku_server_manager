@@ -108,6 +108,7 @@ export interface AppApi {
     save: (profile: ServerProfile) => Promise<SafeServerProfile[]>;
     remove: (id: string) => Promise<SafeServerProfile[]>;
     exportSettings: () => Promise<DownloadResult>;
+    importSettings: () => Promise<SafeServerProfile[] | null>;
   };
   ssh: {
     test: (profile: ServerProfile) => Promise<ExecResult>;

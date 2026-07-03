@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import path from 'node:path';
 import type { ServerProfile } from '../shared/types';
 import { ProfileStore } from './services/profileStore';
@@ -44,6 +44,18 @@ function registerIpc(): void {
   ipcMain.handle('profiles:list', () => profileStore.listSafe());
   ipcMain.handle('profiles:save', (_event, profile: ServerProfile) => profileStore.save(profile));
   ipcMain.handle('profiles:export', () => profileStore.exportSettings());
+  ipcMain.handle('profiles:import', async () => {
+    const options: Electron.OpenDialogOptions = {
+      title: 'Import NSM SSH settings',
+      properties: ['openFile'],
+      filters: [{ name: 'NSM SSH settings', extensions: ['json'] }]
+    };
+    const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
+    if (result.canceled || !result.filePaths[0]) {
+      return null;
+    }
+    return profileStore.importSettings(result.filePaths[0]);
+  });
   ipcMain.handle('profiles:remove', (_event, id: string) => {
     sshService.disconnect(id);
     return profileStore.remove(id);

@@ -3,6 +3,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import KeyIcon from '@mui/icons-material/Key';
 import SaveIcon from '@mui/icons-material/Save';
 import ScienceIcon from '@mui/icons-material/Science';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { Box, Button, Divider, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import type { AuthType, ServerProfile } from '../../shared/types';
@@ -34,20 +35,26 @@ const emptyProfile: ServerProfile = {
 export function ServersPage() {
   const { profiles, activeServerId, setActiveServer, loadProfiles, setError } = useAppStore();
   const { language, t } = useI18n();
-  const activeSafe = useMemo(() => profiles.find((profile) => profile.id === activeServerId), [profiles, activeServerId]);
+  const activeSafe = useMemo(() => profiles.find((item) => item.id === activeServerId), [profiles, activeServerId]);
   const [profile, setProfile] = useState<ServerProfile>(emptyProfile);
   const [testResult, setTestResult] = useState('');
   const [exportPath, setExportPath] = useState('');
+  const [importStatus, setImportStatus] = useState('');
   const labels =
     language === 'ja'
       ? {
-          exportSettings: '設定をエクスポート',
-          exportDone: 'SSH設定を書き出しました',
-          exportHelp: 'パスワード、sudoパスワード、秘密鍵パスフレーズは安全のため含めません。移行先PCで再入力してください。'
+          exportSettings: '\u8a2d\u5b9a\u3092\u30a8\u30af\u30b9\u30dd\u30fc\u30c8',
+          importSettings: '\u8a2d\u5b9a\u3092\u30a4\u30f3\u30dd\u30fc\u30c8',
+          exportDone: 'SSH\u8a2d\u5b9a\u3092\u66f8\u304d\u51fa\u3057\u307e\u3057\u305f',
+          importDone: 'SSH\u8a2d\u5b9a\u3092\u8aad\u307f\u8fbc\u307f\u307e\u3057\u305f',
+          exportHelp:
+            '\u30d1\u30b9\u30ef\u30fc\u30c9\u3001sudo\u30d1\u30b9\u30ef\u30fc\u30c9\u3001\u79d8\u5bc6\u9375\u30d1\u30b9\u30d5\u30ec\u30fc\u30ba\u306f\u5b89\u5168\u306e\u305f\u3081\u542b\u3081\u307e\u305b\u3093\u3002\u79fb\u884c\u5148PC\u3067\u518d\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044\u3002'
         }
       : {
           exportSettings: 'Export settings',
+          importSettings: 'Import settings',
           exportDone: 'SSH settings exported',
+          importDone: 'SSH settings imported',
           exportHelp: 'Passwords, sudo passwords and private key passphrases are not included. Re-enter them on the destination PC.'
         };
 
@@ -114,6 +121,20 @@ export function ServersPage() {
     try {
       const result = await nsm.profiles.exportSettings();
       setExportPath(result.localPath);
+      setImportStatus('');
+    } catch (error) {
+      setError((error as Error).message);
+    }
+  };
+
+  const importSettings = async () => {
+    try {
+      const imported = await nsm.profiles.importSettings();
+      if (!imported) return;
+      await loadProfiles();
+      setActiveServer(imported[0]?.id || null);
+      setExportPath('');
+      setImportStatus(`${labels.importDone}: ${imported.length}`);
     } catch (error) {
       setError((error as Error).message);
     }
@@ -125,14 +146,27 @@ export function ServersPage() {
         <Typography variant="h5" sx={{ fontWeight: 900 }}>
           {t('sshProfiles')}
         </Typography>
-        <Button sx={{ ml: 'auto' }} startIcon={<DownloadIcon />} onClick={() => void exportSettings()}>{labels.exportSettings}</Button>
-        <Button sx={{ ml: 1 }} onClick={() => setProfile(emptyProfile)}>{t('new')}</Button>
-        <Button sx={{ ml: 1 }} color="error" startIcon={<DeleteIcon />} onClick={remove} disabled={!profile.id}>{t('delete')}</Button>
+        <Button sx={{ ml: 'auto' }} startIcon={<DownloadIcon />} onClick={() => void exportSettings()}>
+          {labels.exportSettings}
+        </Button>
+        <Button sx={{ ml: 1 }} startIcon={<UploadFileIcon />} onClick={() => void importSettings()}>
+          {labels.importSettings}
+        </Button>
+        <Button sx={{ ml: 1 }} onClick={() => setProfile(emptyProfile)}>
+          {t('new')}
+        </Button>
+        <Button sx={{ ml: 1 }} color="error" startIcon={<DeleteIcon />} onClick={remove} disabled={!profile.id}>
+          {t('delete')}
+        </Button>
       </Stack>
-      {exportPath && (
+      {(exportPath || importStatus) && (
         <Paper sx={{ p: 1.5, mb: 2, border: '1px solid #26313a' }}>
-          <Typography variant="body2" sx={{ fontWeight: 800 }}>{labels.exportDone}: {exportPath}</Typography>
-          <Typography variant="caption" color="text.secondary">{labels.exportHelp}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 800 }}>
+            {exportPath ? `${labels.exportDone}: ${exportPath}` : importStatus}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {labels.exportHelp}
+          </Typography>
         </Paper>
       )}
       <Paper sx={{ p: 2, border: '1px solid #26313a', maxWidth: 1040 }}>
