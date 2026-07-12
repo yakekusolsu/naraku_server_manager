@@ -1,6 +1,6 @@
 {
   "name": "naraku-server-manager",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Naraku Server Manager - SSH/SFTP desktop manager for Minecraft Paper, Spigot, Purpur and Folia servers.",
   "author": "Naraku Server Manager",
   "main": "dist-electron/main/main.js",

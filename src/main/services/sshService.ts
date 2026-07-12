@@ -654,9 +654,43 @@ export class SshService {
     }
     return new Promise((resolve, reject) => {
       const client = new Client();
-      client.once('ready', () => resolve(client));
-      client.once('error', reject);
-      client.connect(config);
+      // Keep a permanent error listener so late ssh2/socket errors cannot crash
+      // the Electron main process after a handshake failure or disconnect.
+      client.on('error', () => undefined);
+
+      let settled = false;
+      const cleanup = () => {
+        client.off('ready', onReady);
+        client.off('error', onError);
+        client.off('close', onClose);
+        client.off('end', onEnd);
+      };
+      const fail = (error: Error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        client.end();
+        reject(error);
+      };
+      const onReady = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(client);
+      };
+      const onError = (error: Error) => fail(error);
+      const onClose = () => fail(new Error('SSH connection was closed before authentication. Check host, port, firewall, and whether SSH is running.'));
+      const onEnd = () => fail(new Error('SSH connection ended before authentication. Check host, port, firewall, and whether SSH is running.'));
+
+      client.once('ready', onReady);
+      client.once('error', onError);
+      client.once('close', onClose);
+      client.once('end', onEnd);
+      try {
+        client.connect(config);
+      } catch (error) {
+        fail(error as Error);
+      }
     });
   }
 
@@ -692,4 +726,5 @@ export class SshService {
     });
   }
 }
+
 
